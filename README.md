@@ -1,8 +1,8 @@
-# RaceLab
+# RaceLab — Interactive UI Race Condition Playground
 
 [![Tests](https://github.com/abhijeetagawane/racelab/actions/workflows/ci.yml/badge.svg)](https://github.com/abhijeetagawane/racelab/actions)
 
-[**Try the web demo**](https://abhijeetagawane.github.io/racelab/) · [Source code](https://github.com/abhijeetagawane/racelab)
+[**Try the web demo**](https://abhijeetagawane.github.io/racelab/) · [Try double submit](https://abhijeetagawane.github.io/racelab/?case=checkout) · [Source code](https://github.com/abhijeetagawane/racelab)
 
 **Break your app before your users do.**
 
@@ -22,7 +22,7 @@ cd racelab
 npm run dev
 ```
 
-Open the displayed local URL. No dependencies are needed for the interactive lab or unit tests. Choose an experiment, play, scrub or click timeline events. Use the sliders to change response delays, or reverse their order. The two UI states are computed from the same input events, never hard-coded into a video.
+Open the displayed local URL. No dependencies are needed for the interactive lab or unit tests. Choose an experiment, play, scrub or click timeline events. Use the sliders to change response delays, or reverse their order. Click **Copy replay link** to share the scenario, response delays and exact selected millisecond (or the initial Ready state). A shared link opens paused; malformed replay settings revert to the selected scenario defaults. Only synthetic numeric parameters are included. The two UI states are computed from the same input events, never hard-coded into a video.
 
 ## Four reproducible experiments
 
@@ -54,7 +54,7 @@ const result = evaluate('search', events, Infinity);
 // result.brokenPass === false; result.fixedPass === true
 ```
 
-The browser exposes `window.raceLab.getState()`, `select(id)` and `replay(delayA, delayB, timestamp)` for deterministic local testing. All state is local to the current page.
+The browser exposes `window.raceLab.getState()`, `select(id)` and `replay(delayA, delayB, timestamp)` for deterministic local testing. All simulation state is local to the current page; replay links encode only the selected preset, delays and playhead.
 
 ## Verify
 

@@ -1,11 +1,13 @@
 import {scenarios,getScenario,schedule,evaluate} from './engine.js';
 const $=id=>document.getElementById(id);
-let id=getScenario(new URL(location.href).searchParams.get('case')).id, a=0,b=0, events=[],t=-1,playing=false,last=null,raf=0;
+const initialParams=new URL(location.href).searchParams;
+let id=getScenario(initialParams.get('case')).id, a=0,b=0, events=[],t=-1,playing=false,last=null,raf=0;
 const fmt=n=>n.toLocaleString('en-US')+' ms';
 const terminal=()=>events.at(-1).t;
 function stop(){playing=false;last=null;cancelAnimationFrame(raf);$('play').textContent='▶ Play scenario';$('play').setAttribute('aria-label','Play experiment');}
 function controls(){ $('scrub').max=terminal();$('scrub').value=Math.max(0,t);$('delayA').value=a;$('delayB').value=b;$('delayALabel').textContent=fmt(a);$('delayBLabel').textContent=fmt(b); const isUpload=id==='upload';$('delayA').disabled=isUpload;$('delayB').disabled=isUpload;$('reverse').disabled=isUpload;}
-function choose(value){stop();id=getScenario(value).id;const d=getScenario(id);a=d.defaultA;b=d.defaultB;events=schedule(id,a,b);t=-1;document.querySelectorAll('#scenarios button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.case===id)));$('tag').textContent=d.tag;$('title').textContent=d.title;$('description').textContent=d.description;$('rule').textContent=d.rule;$('fix').textContent=d.fix;controls();draw();}
+function hideShare(){$("shareRow").hidden=true;$("shareStatus").textContent="";}
+function choose(value){hideShare();stop();id=getScenario(value).id;const d=getScenario(id);a=d.defaultA;b=d.defaultB;events=schedule(id,a,b);t=-1;document.querySelectorAll('#scenarios button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.case===id)));$('tag').textContent=d.tag;$('title').textContent=d.title;$('description').textContent=d.description;$('rule').textContent=d.rule;$('fix').textContent=d.fix;controls();draw();}
 function safeTxt(v){return String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 function mock(s,side){
  let label;
@@ -33,9 +35,25 @@ function draw(){
  const cur=result.trace.at(-1);$('traceText').innerHTML=cur?'<strong>'+safeTxt(cur.label)+'</strong><br><span class="unsafeText">Unsafe:</span> '+safeTxt(cur.unsafe)+' &nbsp; · &nbsp; <span class="safeText">Corrected:</span> '+safeTxt(cur.safe):'Play the scenario, scrub the timeline or choose an event to inspect both implementations.';
 }
 function tick(now){if(!playing)return;if(last===null)last=now;else {t=Math.min(terminal(), Math.max(0,t)+(now-last)*.55);last=now;}draw();if(t>=terminal())stop();else raf=requestAnimationFrame(tick);}
-function play(){if(playing){stop();return;}if(t<0||t>=terminal())t=0;playing=true;$('play').textContent='❚❚ Pause';$('play').setAttribute('aria-label','Pause experiment');raf=requestAnimationFrame(tick);}
-function seek(value){stop();t=value;draw();}
-function reschedule(){stop();events=schedule(id,a,b);t=-1;controls();draw();}
+function play(){hideShare();if(playing){stop();return;}if(t<0||t>=terminal())t=0;playing=true;$('play').textContent='❚❚ Pause';$('play').setAttribute('aria-label','Pause experiment');raf=requestAnimationFrame(tick);}
+function seek(value){hideShare();stop();t=value;draw();}
+function boundedInt(raw,min,max){return /^-?\d+$/.test(raw??"")&&Number.isSafeInteger(+raw)&&+raw>=min&&+raw<=max?+raw:null;}
+function loadReplay(params){
+ if(params.get("case")!==id)return;
+ const first=boundedInt(params.get("a"),100,2000),second=boundedInt(params.get("b"),100,2000);
+ if(first===null||second===null)return;
+ const next=schedule(id,first,second),time=boundedInt(params.get("t"),-1,next.at(-1).t);
+ if(time===null)return;
+ a=first;b=second;events=next;controls();seek(time);
+}
+async function copyReplay(){
+ stop();t=Math.floor(t);draw();
+ const url=new URL(location.pathname,location.origin);
+ url.search=new URLSearchParams({case:id,a:String(a),b:String(b),t:String(t)}).toString();
+ const input=$("shareUrl");input.value=url.href;$("shareRow").hidden=false;
+ try{if(!navigator.clipboard)throw new Error();await navigator.clipboard.writeText(url.href);$("shareStatus").textContent="Replay link copied.";}catch{input.focus();input.select();$("shareStatus").textContent="Copy the selected replay link manually.";}
+}
+function reschedule(){hideShare();stop();events=schedule(id,a,b);t=-1;controls();draw();}
 function exportTest(){
  const d=getScenario(id),end=terminal(), state=evaluate(id,events,end);
  const script = '// RaceLab fixture regression test: '+d.title+'\n// Requires @playwright/test. Set RACELAB_URL to an accessible RaceLab instance.\n// This tests the synthetic laboratory, NOT your production app. Adapt assertions and network controls to your own application.\nimport {test, expect} from "@playwright/test";\n\ntest('+JSON.stringify(d.title)+', async ({page}) => {\n  await page.goto(process.env.RACELAB_URL || "http://127.0.0.1:4173/");\n  await page.getByRole("button", {name:'+JSON.stringify(d.number+' '+d.short)+', exact:true}).click();\n  await page.evaluate(([a,b,end]) => window.raceLab.replay(a,b,end), '+JSON.stringify([a,b,end])+');\n  await expect(page.locator("#bad-flag")).toHaveText('+JSON.stringify(state.brokenPass?'PASS':'FAILED')+');\n  await expect(page.locator("#good-flag")).toHaveText('+JSON.stringify(state.fixedPass?'PASS':'FAILED')+');\n});\n';
@@ -47,4 +65,5 @@ $('step').addEventListener('click',()=>seek(events.find(x=>x.t>t)?.t??terminal()
 $('delayA').addEventListener('input',e=>{a=+e.target.value;reschedule()});$('delayB').addEventListener('input',e=>{b=+e.target.value;reschedule()});
 $('reverse').addEventListener('click',()=>{[a,b]=[b,a];reschedule()});$('preset').addEventListener('click',()=>{const d=getScenario(id);a=d.defaultA;b=d.defaultB;reschedule()});$('download').addEventListener('click',exportTest);
 window.raceLab={replay(first,second,end){a=+first;b=+second;reschedule();seek(Math.max(-1,Math.min(terminal(),+end)));return evaluate(id,events,t)},getState(){return {id,a,b,t,...evaluate(id,events,t)}},select:choose};
-choose(id);
+$('share').addEventListener('click',copyReplay);
+choose(id);loadReplay(initialParams);

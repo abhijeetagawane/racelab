@@ -7,3 +7,6 @@ nav{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:13px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 .logo{display:flex;align-items:center;justify-content:center;letter-spacing:-2px;padding:0;line-height:1}
+
+.labActions{display:flex;flex-direction:column;gap:6px}.shareRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:12px;color:var(--muted)}.shareRow[hidden]{display:none}.shareRow input{flex:1;min-width:120px;width:100%;padding:9px;background:#0b1120;color:#eef3fb;border:1px solid var(--line);border-radius:8px}.shareRow span{flex-basis:100%}.shareRow input:focus-visible{outline:3px solid var(--p)}
+@media(max-width:540px){.labTitle{flex-direction:column;align-items:stretch;gap:12px}.labActions{flex-direction:row}.labActions button{flex:1}}
